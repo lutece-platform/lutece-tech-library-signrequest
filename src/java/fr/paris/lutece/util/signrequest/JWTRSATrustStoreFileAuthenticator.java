@@ -81,20 +81,24 @@ public class JWTRSATrustStoreFileAuthenticator extends AbstractJWTRSAAuthenticat
     @Override
     protected KeyPair getKeyPair( )
     {
-        try
+        try( FileInputStream is = new FileInputStream( _strCacertPath ) )
         {
-            FileInputStream is = new FileInputStream( _strCacertPath );
             KeyStore keystore = KeyStore.getInstance( KeyStore.getDefaultType( ) );
             keystore.load( is, _strCacertPassword.toCharArray( ) );
             Certificate cert = keystore.getCertificate( _strAlias );
+            if ( cert == null )
+            {
+                throw new KeyStoreException( "no certificate for this alias" );
+            }
             PublicKey publicKey = cert.getPublicKey( );
+            keyRead( );
 
             return new KeyPair( publicKey, null );
         }
 
         catch( CertificateException | IOException | KeyStoreException | NoSuchAlgorithmException e )
         {
-            LOGGER.error( "Unable to get key pair from certificate", e );
+            logKeyError( "the key of the alias " + _strAlias + " cannot be read in the store " + _strCacertPath, e );
         }
 
         return null;

@@ -37,6 +37,7 @@ import java.security.Key;
 import java.security.KeyPair;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -44,6 +45,7 @@ import fr.paris.lutece.util.jwt.service.JWTUtil;
 
 public abstract class AbstractJWTRSAAuthenticator extends AbstractJWTAuthenticator
 {
+    private final AtomicBoolean _bKeyError = new AtomicBoolean( );
     private String _strEncryptionAlgorythmName;
     private final String DEFAULT_ENC_ALGO_NAME = "RS256";
 
@@ -76,7 +78,13 @@ public abstract class AbstractJWTRSAAuthenticator extends AbstractJWTAuthenticat
     @Override
     public boolean isRequestAuthenticated( HttpServletRequest request )
     {
-        Key key = getKeyPair( ).getPublic( );
+        KeyPair keyPair = getKeyPair( );
+        if ( keyPair == null || keyPair.getPublic( ) == null )
+        {
+            // already logged: without the key no request can be trusted
+            return false;
+        }
+        Key key = keyPair.getPublic( );
         boolean validSignature = JWTUtil.checkSignature( request, _strJWTHttpHeader, key );
 
         if ( validSignature )
@@ -92,7 +100,14 @@ public abstract class AbstractJWTRSAAuthenticator extends AbstractJWTAuthenticat
     @Override
     public AuthenticateRequestInformations getSecurityInformations(  List<String> elements )
     {
-    	 return new AuthenticateRequestInformations().addSecurityHeader(_strJWTHttpHeader,JWTUtil.buildBase64JWT( _mapClaimsToCheck, getExpirationDate( ), _strEncryptionAlgorythmName, getKeyPair( ).getPublic( )));
+        KeyPair keyPair = getKeyPair( );
+        if ( keyPair == null || keyPair.getPrivate( ) == null )
+        {
+            throw new IllegalStateException( "The request cannot be signed: no private key can be read" );
+        }
+
+        return new AuthenticateRequestInformations( ).addSecurityHeader( _strJWTHttpHeader,
+                JWTUtil.buildBase64JWT( _mapClaimsToCheck, getExpirationDate( ), _strEncryptionAlgorythmName, keyPair.getPrivate( ) ) );
  
     }
 
@@ -102,5 +117,33 @@ public abstract class AbstractJWTRSAAuthenticator extends AbstractJWTAuthenticat
      * @return the RSA public/private key pair
      */
     protected abstract KeyPair getKeyPair( );
+
+    /**
+     * Logs that the key cannot be read. It is read for each request: the error is written once, until the key is read again.
+     *
+     * @param strError
+     *            what cannot be read
+     * @param e
+     *            the cause
+     */
+    protected void logKeyError( String strError, Exception e )
+    {
+        if ( _bKeyError.compareAndSet( false, true ) )
+        {
+            LOGGER.error( "SignRequest - {}: every request is refused, the next errors are written at debug", strError, e );
+        }
+        else
+        {
+            LOGGER.debug( "SignRequest - {}: {}", strError, e.getClass( ).getName( ) );
+        }
+    }
+
+    /**
+     * Tells that the key was read: a next error is written again
+     */
+    protected void keyRead( )
+    {
+        _bKeyError.set( false );
+    }
 
 }

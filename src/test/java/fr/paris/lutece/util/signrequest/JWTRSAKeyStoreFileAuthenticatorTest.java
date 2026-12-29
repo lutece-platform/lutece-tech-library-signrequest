@@ -92,4 +92,57 @@ public class JWTRSAKeyStoreFileAuthenticatorTest
         Assertions.assertTrue( authenticator.isRequestAuthenticated( request ) );
         Assertions.assertTrue( JWTUtil.checkPayloadValues( request, authenticator.getKeyPair( ).getPublic( ), HTTP_HEADER_NAME, mapJWTClaims ) );
     }
+
+    @Test
+    public void testRequestWithoutTokenIsRefused( ) throws URISyntaxException
+    {
+        String strPath = Paths.get( getClass( ).getClassLoader( ).getResource( KEYSTORE_PATH ).toURI( ) ).toString( );
+        JWTRSAKeyStoreFileAuthenticator authenticator = new JWTRSAKeyStoreFileAuthenticator( Map.of( CLAIM_KEY, CLAIM_VALUE ), HTTP_HEADER_NAME, VALIDITY, ALGO,
+                strPath, KEYSTORE_PASSWORD, CERTIF_PASSWORD, ALIAS );
+
+        Assertions.assertFalse( authenticator.isRequestAuthenticated( new MockHttpServletRequest( ) ) );
+    }
+
+    @Test
+    public void testRequestIsRefusedWhenTheKeyStoreCannotBeRead( )
+    {
+        JWTRSAKeyStoreFileAuthenticator authenticator = new JWTRSAKeyStoreFileAuthenticator( Map.of( CLAIM_KEY, CLAIM_VALUE ), HTTP_HEADER_NAME, VALIDITY, ALGO,
+                "junit-missing.jks", KEYSTORE_PASSWORD, CERTIF_PASSWORD, ALIAS );
+
+        Assertions.assertFalse( authenticator.isRequestAuthenticated( new MockHttpServletRequest( ) ) );
+    }
+
+    @Test
+    public void testSignedRequestIsAccepted( ) throws URISyntaxException
+    {
+        String strPath = Paths.get( getClass( ).getClassLoader( ).getResource( KEYSTORE_PATH ).toURI( ) ).toString( );
+        JWTRSAKeyStoreFileAuthenticator authenticator = new JWTRSAKeyStoreFileAuthenticator( Map.of( CLAIM_KEY, CLAIM_VALUE ), HTTP_HEADER_NAME, VALIDITY, ALGO,
+                strPath, KEYSTORE_PASSWORD, CERTIF_PASSWORD, ALIAS );
+        MockHttpServletRequest request = new MockHttpServletRequest( );
+        authenticator.getSecurityInformations( null ).getSecurityHeaders( ).forEach( request::addHeader );
+
+        Assertions.assertTrue( authenticator.isRequestAuthenticated( request ) );
+        // a public key cannot sign
+        Assertions.assertThrows( RuntimeException.class,
+                ( ) -> JWTUtil.buildBase64JWT( Map.of( ), null, ALGO, authenticator.getKeyPair( ).getPublic( ) ) );
+    }
+
+    @Test
+    public void testTokenOfAnotherKeyOrExpiredIsRefused( ) throws URISyntaxException, NoSuchAlgorithmException
+    {
+        String strPath = Paths.get( getClass( ).getClassLoader( ).getResource( KEYSTORE_PATH ).toURI( ) ).toString( );
+        Map<String, String> mapClaims = Map.of( CLAIM_KEY, CLAIM_VALUE );
+        JWTRSAKeyStoreFileAuthenticator authenticator = new JWTRSAKeyStoreFileAuthenticator( mapClaims, HTTP_HEADER_NAME, VALIDITY, ALGO, strPath,
+                KEYSTORE_PASSWORD, CERTIF_PASSWORD, ALIAS );
+
+        MockHttpServletRequest requestOtherKey = new MockHttpServletRequest( );
+        requestOtherKey.addHeader( HTTP_HEADER_NAME, JWTUtil.buildBase64JWT( mapClaims, authenticator.getExpirationDate( ), ALGO,
+                java.security.KeyPairGenerator.getInstance( "RSA" ).generateKeyPair( ).getPrivate( ) ) );
+        Assertions.assertFalse( authenticator.isRequestAuthenticated( requestOtherKey ) );
+
+        MockHttpServletRequest requestExpired = new MockHttpServletRequest( );
+        requestExpired.addHeader( HTTP_HEADER_NAME,
+                JWTUtil.buildBase64JWT( mapClaims, new java.util.Date( 0 ), ALGO, authenticator.getKeyPair( ).getPrivate( ) ) );
+        Assertions.assertFalse( authenticator.isRequestAuthenticated( requestExpired ) );
+    }
 }

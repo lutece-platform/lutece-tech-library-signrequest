@@ -47,32 +47,16 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.util.Map;
 
-import fr.paris.lutece.util.jwt.service.JWTUtil;
-import jakarta.servlet.http.HttpServletRequest;
-
+/**
+ * Signs the requests with a key store, or checks their signature. The key store holds both the private and the public key: to check only the requests of another
+ * application, use {@link JWTRSATrustStoreFileAuthenticator}, which needs the public key only.
+ */
 public class JWTRSAKeyStoreFileAuthenticator extends AbstractJWTRSAAuthenticator
 {
     private final String _strKeystorePath;
     private final String _strKeystorePassword;
     private final String _strCertificatePassword;
     private final String _strAlias;
-
-    /**
-     * {@inheritDoc }
-     */
-    @Override
-    public boolean isRequestAuthenticated( HttpServletRequest request )
-    {
-        boolean validSignature = JWTUtil.checkSignature( request, _strJWTHttpHeader, getKeyPair( ).getPublic( ) );
-        
-        // WARNING
-        // Be careful when your using the KeyStoreFileAuthenticator to sign request.
-        // This implementation can be used from request inside the same server; because
-        // its requires the keystore which contains both private and public keys. Do
-        // not use it if your are client/server request mode, as API calls. See doc
-        // for more informations.
-        return super.isRequestAuthenticated( request, getKeyPair( ).getPublic( ) );
-    }
 
     /**
      * Constructor
@@ -110,22 +94,26 @@ public class JWTRSAKeyStoreFileAuthenticator extends AbstractJWTRSAAuthenticator
     @Override
     protected KeyPair getKeyPair( )
     {
-        try
+        try( FileInputStream is = new FileInputStream( _strKeystorePath ) )
         {
-            FileInputStream is = new FileInputStream( _strKeystorePath );
             KeyStore keystore = KeyStore.getInstance( KeyStore.getDefaultType( ) );
             keystore.load( is, _strKeystorePassword.toCharArray( ) );
 
             Key key = (PrivateKey) keystore.getKey( _strAlias, _strCertificatePassword.toCharArray( ) );
             Certificate cert = keystore.getCertificate( _strAlias );
+            if ( cert == null )
+            {
+                throw new KeyStoreException( "no certificate for this alias" );
+            }
             PublicKey publicKey = cert.getPublicKey( );
+            keyRead( );
 
             return new KeyPair( publicKey, (PrivateKey) key );
         }
 
         catch( CertificateException | IOException | KeyStoreException | NoSuchAlgorithmException | UnrecoverableKeyException e )
         {
-            LOGGER.error( "Unable to get key pair from certificate", e );
+            logKeyError( "the key of the alias " + _strAlias + " cannot be read in the store " + _strKeystorePath, e );
         }
 
         return null;

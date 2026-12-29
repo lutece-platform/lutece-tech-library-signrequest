@@ -90,10 +90,17 @@ public class JWTRSAPlainTextAuthenticator extends AbstractJWTRSAAuthenticator
             {
                 X509EncodedKeySpec keySpecX509 = new X509EncodedKeySpec( Base64.getDecoder( ).decode( _strPlainTextPublicKey ) );
                 pubKey = (RSAPublicKey) kf.generatePublic( keySpecX509 );
+                keyRead( );
             }
-            catch( InvalidKeySpecException e )
+            catch( InvalidKeySpecException | IllegalArgumentException e )
             {
-                LOGGER.error( "Unable to convert given plain text key to public java.security.Key", e );
+                logKeyError( "the plain text public key is not valid", e );
+            }
+
+            // an authenticator that only checks the requests has no private key
+            if ( _strPlainTextPrivateKey == null || _strPlainTextPrivateKey.isBlank( ) )
+            {
+                return new KeyPair( pubKey, null );
             }
 
             try
@@ -101,14 +108,14 @@ public class JWTRSAPlainTextAuthenticator extends AbstractJWTRSAAuthenticator
                 PKCS8EncodedKeySpec keySpecPKCS8 = new PKCS8EncodedKeySpec( Base64.getDecoder( ).decode( _strPlainTextPrivateKey ) );
                 privKey = kf.generatePrivate( keySpecPKCS8 );
             }
-            catch( InvalidKeySpecException e )
+            catch( InvalidKeySpecException | IllegalArgumentException e )
             {
-                LOGGER.error( "Unable to convert given plain text key to public java.security.Key", e );
+                LOGGER.debug( "SignRequest - the plain text private key is not valid: {}", e.getClass( ).getName( ) );
             }
         }
         catch( NoSuchAlgorithmException e )
         {
-            LOGGER.error( "Unable to obtain a KeyFactory for RSA", e );
+            logKeyError( "RSA is not available", e );
             return null;
         }
 
