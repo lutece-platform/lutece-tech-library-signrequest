@@ -86,15 +86,19 @@ public class JWTRSAPlainTextAuthenticator extends AbstractJWTRSAAuthenticator
         {
             KeyFactory kf = KeyFactory.getInstance( "RSA" );
 
-            try
+            // an authenticator that only signs the requests has no public key: it refuses the requests it is asked to check
+            if ( _strPlainTextPublicKey != null && !_strPlainTextPublicKey.isBlank( ) )
             {
-                X509EncodedKeySpec keySpecX509 = new X509EncodedKeySpec( Base64.getDecoder( ).decode( _strPlainTextPublicKey ) );
-                pubKey = (RSAPublicKey) kf.generatePublic( keySpecX509 );
-                keyRead( );
-            }
-            catch( InvalidKeySpecException | IllegalArgumentException e )
-            {
-                logKeyError( "the plain text public key is not valid", e );
+                try
+                {
+                    X509EncodedKeySpec keySpecX509 = new X509EncodedKeySpec( Base64.getDecoder( ).decode( _strPlainTextPublicKey ) );
+                    pubKey = (RSAPublicKey) kf.generatePublic( keySpecX509 );
+                    keyRead( );
+                }
+                catch( InvalidKeySpecException | IllegalArgumentException e )
+                {
+                    logKeyError( "the plain text public key is not valid", e );
+                }
             }
 
             // an authenticator that only checks the requests has no private key

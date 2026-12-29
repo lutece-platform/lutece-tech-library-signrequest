@@ -81,7 +81,8 @@ public abstract class AbstractJWTRSAAuthenticator extends AbstractJWTAuthenticat
         KeyPair keyPair = getKeyPair( );
         if ( keyPair == null || keyPair.getPublic( ) == null )
         {
-            // already logged: without the key no request can be trusted
+            // without the key no request can be trusted; written once, here when no key is configured
+            logKeyError( "no public key can be read", new IllegalStateException( "no public key" ) );
             return false;
         }
         Key key = keyPair.getPublic( );

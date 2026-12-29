@@ -108,4 +108,23 @@ public class JWTRSAPlainTextAuthenticatorTest
         Assertions.assertTrue( receiver.isRequestAuthenticated( request ) );
         Assertions.assertFalse( receiver.isRequestAuthenticated( new MockHttpServletRequest( ) ) );
     }
+
+    /**
+     * An authenticator that only signs the requests has no public key: it signs, and it refuses what it is asked to check
+     */
+    @Test
+    public void testSignWithoutPublicKey( )
+    {
+        Map<String, String> mapJWTClaims = new HashMap<>( );
+        mapJWTClaims.put( CLAIM_KEY, CLAIM_VALUE );
+        for ( String strNoKey : new String [ ] { null, " " } )
+        {
+            JWTRSAPlainTextAuthenticator sender = new JWTRSAPlainTextAuthenticator( mapJWTClaims, HTTP_HEADER_NAME, VALIDITY, ALGO, PRIV_KEY, strNoKey );
+
+            Assertions.assertNotNull( sender.getKeyPair( ).getPrivate( ) );
+            MockHttpServletRequest request = new MockHttpServletRequest( );
+            request.addHeader( HTTP_HEADER_NAME, JWTUtil.buildBase64JWT( mapJWTClaims, sender.getExpirationDate( ), ALGO, sender.getKeyPair( ).getPrivate( ) ) );
+            Assertions.assertFalse( sender.isRequestAuthenticated( request ) );
+        }
+    }
 }
