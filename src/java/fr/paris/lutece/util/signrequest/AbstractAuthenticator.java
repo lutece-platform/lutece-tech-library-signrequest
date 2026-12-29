@@ -151,7 +151,7 @@ public abstract class AbstractAuthenticator implements RequestAuthenticator
 
                 if ( !bValid )
                 {
-                    LOGGER.info( "SignRequest - Timestamp expired : " + strTimestamp );
+                    LOGGER.info( "SignRequest - the timestamp of the request is expired" );
                 }
 
                 return bValid;
@@ -159,7 +159,7 @@ public abstract class AbstractAuthenticator implements RequestAuthenticator
             catch( NumberFormatException e )
             {
                 // Invalid Timestamp
-                LOGGER.error( "SignRequest - Invalid timestamp : " + strTimestamp );
+                LOGGER.info( "SignRequest - the timestamp of the request is not a number" );
 
                 return false;
             }

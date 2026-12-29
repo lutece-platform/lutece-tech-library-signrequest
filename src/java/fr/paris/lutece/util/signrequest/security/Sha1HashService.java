@@ -67,7 +67,7 @@ public class Sha1HashService implements HashService
         }
         catch( NoSuchAlgorithmException e )
         {
-            _logger.error( "Error creating hash " + e.getMessage( ), e );
+            _logger.error( "Error creating hash", e );
         }
 
         try
@@ -76,7 +76,7 @@ public class Sha1HashService implements HashService
         }
         catch( UnsupportedEncodingException e )
         {
-            _logger.error( "Error creating hash " + e.getMessage( ), e );
+            _logger.error( "Error creating hash", e );
         }
 
         return hex( md1.digest( ) );

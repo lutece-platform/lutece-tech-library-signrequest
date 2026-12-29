@@ -79,7 +79,7 @@ public class HeaderHashAuthenticator extends AbstractPrivateKeyAuthenticator imp
 
         if ( !isValidTimestamp( strTimestamp ) )
         {
-            LOGGER.info( "SignRequest - Invalid timestamp : " + strTimestamp );
+            LOGGER.info( "SignRequest - request refused: its timestamp is not valid" );
 
             return false;
         }
